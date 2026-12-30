@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runMockAdapter, type MockProvider } from '../lib/integrations/mock-adapters';
-import { normalizeProviderRecord, runIntegrationSync, validateCanonicalRecord } from '../../lib/integrations/sync-engine';
+import { normalizeProviderRecord, runIntegrationSync, validateCanonicalRecord } from '../lib/integrations/sync-engine';
 
 const providers: MockProvider[] = ['sap','oracle','dynamics','salesforce'];
 
