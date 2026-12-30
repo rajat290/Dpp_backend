@@ -54,6 +54,7 @@ jobs:
       - name: Run tests
         env:
           NODE_ENV: test
+          DATABASE_SSL: 'false'
           DATABASE_URL: postgresql://dpp_app:runtime-password@127.0.0.1:5432/dpp_test
           TEST_ADMIN_DATABASE_URL: postgresql://dpp_migrator:migration-password@127.0.0.1:5432/dpp_test
           AUTH_INTEGRATION_TESTS: 'true'

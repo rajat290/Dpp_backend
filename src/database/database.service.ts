@@ -22,10 +22,11 @@ export class DatabaseService implements OnModuleDestroy {
     const databaseUrl = new URL(process.env.DATABASE_URL);
     for (const key of ['sslmode', 'sslrootcert', 'sslcert', 'sslkey']) databaseUrl.searchParams.delete(key);
     const ca = process.env.DATABASE_CA_CERT?.replace(/\\n/g, '\n');
-    if (!ca) throw new ServiceUnavailableException('DATABASE_CA_CERT is not configured.');
+    const testWithoutTls = process.env.NODE_ENV === 'test' && process.env.DATABASE_SSL === 'false';
+    if (!ca && !testWithoutTls) throw new ServiceUnavailableException('DATABASE_CA_CERT is not configured.');
     this.pool = new Pool({
       connectionString: databaseUrl.toString(),
-      ssl: { ca, rejectUnauthorized: true },
+      ssl: testWithoutTls ? false : { ca: ca!, rejectUnauthorized: true },
       max: Number(process.env.DATABASE_POOL_MAX || 12),
       idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: 8_000,
