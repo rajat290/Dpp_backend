@@ -1,0 +1,62 @@
+name: Backend CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: backend-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: dpp_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d dpp_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      APP_BASE_URL: http://localhost:3000
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm audit --audit-level=high
+      - name: Create isolated database roles
+        run: |
+          PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -d dpp_test -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE dpp_migrator LOGIN PASSWORD 'migration-password';
+          CREATE ROLE dpp_app LOGIN PASSWORD 'runtime-password';
+          ALTER DATABASE dpp_test OWNER TO dpp_migrator;
+          GRANT CONNECT ON DATABASE dpp_test TO dpp_app;
+          SQL
+      - name: Apply migrations
+        env:
+          MIGRATION_DATABASE_URL: postgresql://dpp_migrator:migration-password@127.0.0.1:5432/dpp_test
+        run: npm run migrate
+      - name: Build API
+        run: npm run build
+      - name: Run tests
+        env:
+          NODE_ENV: test
+          DATABASE_URL: postgresql://dpp_app:runtime-password@127.0.0.1:5432/dpp_test
+          TEST_ADMIN_DATABASE_URL: postgresql://dpp_migrator:migration-password@127.0.0.1:5432/dpp_test
+          AUTH_INTEGRATION_TESTS: 'true'
+          CATALOG_INTEGRATION_TESTS: 'true'
+          SUPPLIER_WORKFLOW_INTEGRATION_TESTS: 'true'
+        run: npm test
